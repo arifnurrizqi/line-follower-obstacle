@@ -1,0 +1,79 @@
+#pragma once
+
+#include <Arduino.h>
+
+// ---------------------- SAKLAR KOMPILASI ----------------------
+#define MODE_TES 0          // 0=normal, 1=tes jarak, 2=tes servo, 3=tes belok
+#ifndef AKTIFKAN_OBSTACLE
+#define AKTIFKAN_OBSTACLE 1
+#endif
+
+// ---------------------- KONFIGURASI MOTOR ----------------------
+// M1/M2 = KIRI, M3/M4 = KANAN (sesuai wiring asli)
+const uint8_t KANAL_KIRI_DEPAN = 1;
+const uint8_t KANAL_KIRI_BELAKANG = 2;
+const uint8_t KANAL_KANAN_DEPAN = 3;
+const uint8_t KANAL_KANAN_BELAKANG = 4;
+
+// ---------------------- KONFIGURASI SENSOR GARIS ----------------------
+const uint8_t PIN_S1 = A0;
+const uint8_t PIN_S2 = A1;
+const uint8_t PIN_S3 = A2;
+const uint8_t PIN_S4 = A3;
+const uint8_t PIN_S5 = A4;
+const bool SENSOR_INVERT = true; // putih=HIGH, hitam=LOW (sudah dikonfirmasi)
+
+// ---------------------- SENSOR JARAK + SERVO (ASUMSI PIN) ----------------------
+const uint8_t PIN_TRIG = A5;
+const uint8_t PIN_ECHO = 2;
+const uint8_t PIN_SERVO = 10;
+
+const uint8_t SERVO_KIRI = 170;   // arah sensor menghadap KIRI robot
+const uint8_t SERVO_TENGAH = 90;  // menghadap depan
+const uint8_t SERVO_KANAN = 10;   // arah sensor menghadap KANAN robot
+const unsigned long SERVO_SETTLE_MS = 400;
+
+// ---------------------- KECEPATAN ----------------------
+const uint8_t BASE_SPEED = 150;
+const uint8_t SEARCH_SPEED = 100;
+const uint8_t CONFIRM_SPEED = 120;  // kecepatan saat konfirmasi obstacle
+const uint8_t BYPASS_SPEED = 120;   // maju saat manuver bypass
+const uint8_t TURN_SPEED = 140;     // pivot 90 derajat
+const uint8_t REALIGN_SPEED = 100;  // pivot pelan saat realign
+
+const unsigned long LOST_LINE_TIMEOUT = 1200;
+
+// ---------------------- JARAK / OBSTACLE ----------------------
+const uint16_t D_DECISION_CM = 25;   // mulai konfirmasi avoidance (20-25 cm)
+const uint16_t D_EMERGENCY_CM = 10;  // berhenti darurat
+const uint8_t CONFIRM_N = 3;         // jumlah sampel berurutan untuk konfirmasi
+const uint16_t MIN_CLEAR_CM = 30;    // ruang bebas minimum agar sisi dianggap aman
+const uint16_t JARAK_JAUH_CM = 400;  // nilai bila tidak ada echo
+const unsigned long ECHO_TIMEOUT_US = 6000UL; // ~100 cm
+const unsigned long INTERVAL_JARAK_MS = 60;   // minimal antar-ukur HC-SR04
+
+// ---------------------- PARAMETER BYPASS (HARUS DIKALIBRASI!) ----------------------
+// Semua angka di bawah ini ADALAH TEBAKAN AWAL. Ukur di robot Anda.
+const unsigned long TURN_90_MS = 450;       // lama pivot 90 derajat pada TURN_SPEED
+const unsigned long SIDE_MS = 800;          // maju menyamping untuk menjauhi obstacle
+const unsigned long PASS_MAX_MS = 4000;     // batas maju sejajar obstacle
+const unsigned long CLEAR_MS = 500;         // maju tambahan agar bodi belakang lolos
+const unsigned long STEP_PAUSE_MS = 100;    // jeda berhenti antar-langkah manuver
+const uint16_t PASS_NEAR_CM = 40;           // obstacle dianggap "terlihat" di samping
+const uint16_t PASS_FAR_CM = 50;            // obstacle dianggap "terlewati"
+const uint8_t PASS_FAR_N = 3;               // sampel berurutan untuk "terlewati"
+
+const unsigned long SEARCH_TIMEOUT_MS = 5000;  // reacquisition maksimum (naskah: 5 s)
+const unsigned long LINE_CONFIRM_MS = 30;      // garis valid minimal sekian ms
+const unsigned long REALIGN_MAX_MS = 2500;
+const unsigned long REALIGN_STABLE_MS = 30;
+const unsigned long RESUME_MS = 800;           // rampa kecepatan
+const unsigned long STOP_SETTLE_MS = 400;
+
+// ---------------------- MARKER TUJUAN ----------------------
+const unsigned long MARKER_CONFIRM_MS = 120;   // semua sensor hitam minimal sekian ms
+const unsigned long MARKER_ARM_MS = 3000;      // marker diabaikan setelah mulai
+const unsigned long MARKER_REARM_MS = 500;     // setelah bypass selesai
+const unsigned long START_DELAY_MS = 3000;
+
+const unsigned long TELEMETRI_MS = 200;
