@@ -1,62 +1,74 @@
 # Robot Line Follower 4WD
 
-Robot mengikuti garis dengan lima sensor TCRT5000. Kendali kemudi memakai Fuzzy Sugeno orde nol. FSM mengatur kapan robot mengikuti garis, mengonfirmasi halangan, memindai dengan HC-SR04 dan servo SG90, melakukan bypass, lalu mencari dan mengikuti kembali garis.
+Robot mengikuti garis dengan lima sensor TCRT5000 dan Fuzzy Sugeno orde nol. FSM mengatur deteksi halangan, bypass, dan pencarian kembali garis. Firmware dibangun dengan PlatformIO untuk Arduino Uno.
 
-![Flowchart robot](img/flowchart.svg)
+## Konstruksi
 
-- [Konstruksi robot](img/construction.svg)
-- [Diagram wiring](img/wiring.svg)
-- [Diagram obstacle avoidance](img/obstacle-avoidance.svg)
-- [Ilustrasi usulan langkah 1–8](img/usulan-step/step-1.svg) (berkas lain di folder yang sama)
+Tampak atas robot. Lima sensor garis berjajar di bagian depan, sedangkan HC-SR04 dipasang pada servo untuk memindai halangan.
 
-## Mapping hardware
+![Konstruksi robot 4WD](img/construction.svg)
 
-Kolom sketch mengikuti deklarasi di [program saat ini](src/Robot_Line_Follower.ino). Cocokkan kedua mapping dengan sambungan fisik sebelum mengubah konfigurasi.
+## Wiring
 
-| Hardware | Di sketch | Di gambar usulan |
+Diagram ini menunjukkan usulan sambungan. Cocokkan kabel fisik dengan [config.h](src/config.h) sebelum mengunggah firmware.
+
+![Diagram wiring robot](img/wiring.svg)
+
+| Komponen | Di program | Di diagram usulan |
 | --- | --- | --- |
-| IR kiri luar hingga kanan luar (S1–S5) | A0–A4 | A0–A4 |
-| HC-SR04 TRIG | A5 | D2 |
-| HC-SR04 ECHO | D2 | A5 |
-| Servo SG90 | D10 | D9 |
+| Sensor garis S1–S5, kiri ke kanan | A0–A4 | A0–A4 |
+| HC-SR04 TRIG / ECHO | A5 / D2 | D2 / A5 |
+| Sinyal servo SG90 | D10 | D9 |
 | Motor kiri depan / belakang | M1 / M2 | M3 / M4 |
 | Motor kanan depan / belakang | M3 / M4 | M1 / M2 |
 
-## Struktur modul
+## Flowchart
 
-| Berkas | Tanggung jawab |
+Lima sensor menentukan posisi garis. Sugeno mengubah error posisi menjadi koreksi PWM kiri dan kanan. Saat halangan terkonfirmasi, robot memindai ruang di kedua sisi sebelum memilih jalur bypass.
+
+![Flowchart line follower dengan Fuzzy Sugeno](img/flowchart.svg)
+
+## Penghindaran halangan
+
+Diagram memperlihatkan jalur bypass dari atas. Setelah melewati halangan, robot mencari dan kembali sejajar dengan garis.
+
+![Diagram jalur penghindaran halangan](img/obstacle-avoidance.svg)
+
+### Delapan langkah manuver
+
+| Deteksi dan pemindaian |
+| --- |
+| **1. Dekati halangan.** Robot masih mengikuti garis.<br>![Langkah 1, mendekati halangan](img/usulan-step/step-1.svg) |
+| **2. Berhenti dan pindai.** Bandingkan ruang di kiri dan kanan.<br>![Langkah 2, pemindaian](img/usulan-step/step-2.svg) |
+| **3. Putar ke sisi yang dipilih.** Contoh ini memakai sisi kiri.<br>![Langkah 3, putar ke kiri](img/usulan-step/step-3.svg) |
+| **4. Bergeser dari garis.** Buat jarak untuk melewati halangan.<br>![Langkah 4, bergeser ke samping](img/usulan-step/step-4.svg) |
+
+| Bypass dan kembali ke garis |
+| --- |
+| **5. Hadap sejajar lintasan.** Arahkan sensor jarak ke sisi halangan.<br>![Langkah 5, menghadap sejajar lintasan](img/usulan-step/step-5.svg) |
+| **6. Lewati halangan.** Maju sambil memantau jarak di samping.<br>![Langkah 6, melintas di samping halangan](img/usulan-step/step-6.svg) |
+| **7. Putar ke arah garis.** Mulai pencarian lewat sensor garis.<br>![Langkah 7, putar menuju garis](img/usulan-step/step-7.svg) |
+| **8. Kembali mengikuti garis.** Sejajarkan robot dan naikkan kecepatan bertahap.<br>![Langkah 8, kembali ke garis](img/usulan-step/step-8.svg) |
+
+## Struktur program
+
+| Berkas | Peran |
 | --- | --- |
-| Robot_Line_Follower.ino | Menjalankan setup dan loop serta menghubungkan modul |
-| config.h | Pin, kanal motor, polaritas, dan parameter kalibrasi |
-| motor.h | Antarmuka PWM, arah, pivot, dan stop |
-| line_sensor.h | Membaca lima sensor dan menghitung posisi garis dengan bobot −2 sampai +2 |
-| fuzzy_sugeno.h | Mengubah error posisi garis menjadi koreksi PWM |
-| ultrasonic.h | Mengukur jarak dan menyampaikan status pembacaan atau timeout |
-| obstacle_avoidance.h | FSM, posisi servo saat pemindaian, bypass, pencarian garis, dan realignment |
-| telemetry.h | Log perubahan state, jarak, error garis, dan hasil pengujian |
+| [Robot_Line_Follower.ino](src/Robot_Line_Follower.ino) | Titik masuk setup dan loop |
+| [config.h](src/config.h) | Pin, kanal motor, dan parameter kalibrasi |
+| [motor.h](src/motor.h) | Arah, PWM, dan penghentian motor |
+| [line_sensor.h](src/line_sensor.h) | Pembacaan sensor dan error posisi berbobot |
+| [fuzzy_sugeno.h](src/fuzzy_sugeno.h) | Koreksi kemudi |
+| [ultrasonic.h](src/ultrasonic.h) | Pengukuran jarak HC-SR04 |
+| [obstacle_avoidance.h](src/obstacle_avoidance.h) | FSM, pemindaian, bypass, dan penyelarasan |
+| [telemetry.h](src/telemetry.h) | Log state, jarak, error, dan hasil pengujian |
 
-Sketch aktif ada di src/Robot_Line_Follower.ino dan hanya memanggil modul melalui setup() dan loop(). Implementasi setiap modul ada di berkas .cpp dengan nama yang sama. Konfigurasi ada di config.h. Sketch referensi di src/ref dikecualikan dari build.
+Implementasi modul ada di berkas .cpp pasangannya. Sketch referensi di src/ref dikecualikan dari build.
 
-## Pilihan kendali
+## Build dan uji awal
 
-Pertahankan Sugeno sebagai acuan saat memisahkan modul. Dengan konfigurasi sekarang, koreksinya interpolasi di antara titik −150, −90, 0, 90, dan 150 untuk error −2 sampai +2. Secara praktis ini memberi respons proporsional bertingkat berdasarkan posisi garis.
-
-Uji PD jika robot masih berosilasi atau terlambat mengoreksi tikungan. Lima pembacaan digital menghasilkan error yang berubah bertahap, sehingga komponen D perlu periode sampling tetap dan dapat memerlukan filter. Mulai dari PD. Pertimbangkan I jika penyimpangan tetap terukur setelah kalibrasi sensor dan keseimbangan motor.
-
-Bandingkan waktu putaran, jumlah garis hilang, dan osilasi pada lintasan, kecepatan dasar, dan kondisi baterai yang setara. Uji kendali garis terlebih dahulu dengan obstacle avoidance dinonaktifkan.
-
-## Tahap berikutnya
-
-1. Cocokkan pin dan arah putar motor dengan wiring fisik.
-2. Build PlatformIO untuk Uno sudah berhasil. AFMotor dan Servo dideklarasikan di platformio.ini, dan template main.cpp dikecualikan dari build.
-3. Uji line follower dengan Sugeno sebagai acuan dan AKTIFKAN_OBSTACLE = 0.
-4. Tinjau timeout ultrasonik, timeout bypass, serta pemantauan jarak saat scan samping dan realignment sebelum uji manuver.
-
-
-## Uji awal di robot
-
-- Profil standar memakai obstacle avoidance. Jalankan build dengan `pio run -e uno`.
-- Profil uji garis menonaktifkan obstacle avoidance tanpa mengedit config.h. Jalankan build dengan `pio run -e uno_line_test`.
-- Cocokkan pin dan kanal motor dengan tabel mapping. Pastikan kabel USB papan terdeteksi sebelum memilih target Upload untuk profil uji.
-- Untuk pemeriksaan pertama, angkat roda dari lantai dan letakkan garis di bawah susunan sensor. Garis di tengah harus membuat kedua sisi berputar maju. Jika garis di kiri, sisi kiri harus melambat relatif terhadap sisi kanan. Untuk garis di kanan, responsnya terbalik.
-- Setelah arah motor dan urutan sensor benar, uji pada lintasan tanpa halangan. Buka Serial Monitor pada 9600 baud. Periksa bahwa nilai error mendekati nol di tengah, negatif untuk garis di kiri, dan positif untuk garis di kanan.
+- Profil standar dengan obstacle avoidance menggunakan perintah `pio run -e uno`.
+- Profil uji Sugeno tanpa obstacle avoidance menggunakan perintah `pio run -e uno_line_test`.
+- Untuk uji fisik pertama, angkat roda. Garis di tengah harus membuat kedua sisi berputar maju. Jika garis bergeser ke kiri, motor kiri harus melambat relatif terhadap motor kanan. Responsnya terbalik untuk garis di kanan.
+- Pantau error di Serial Monitor pada **9600 baud**. Tanda error negatif berarti garis ada di kiri, sedangkan tanda positif berarti garis ada di kanan.
+- Sebelum uji bypass, tinjau penanganan timeout ultrasonik dan bypass, serta pemantauan jarak sewaktu sensor menghadap samping dan robot menyelaraskan diri.
