@@ -49,8 +49,8 @@ const uint16_t D_EMERGENCY_CM = 10;  // berhenti darurat
 const uint8_t CONFIRM_N = 3;         // jumlah sampel berurutan untuk konfirmasi
 const uint16_t MIN_CLEAR_CM = 30;    // ruang bebas minimum agar sisi dianggap aman
 const uint16_t JARAK_JAUH_CM = 400;  // nilai bila tidak ada echo
-const unsigned long ECHO_TIMEOUT_US = 6000UL; // ~100 cm
-const unsigned long INTERVAL_JARAK_MS = 60;   // minimal antar-ukur HC-SR04
+const unsigned long ECHO_TIMEOUT_US = 30000UL; // 30 ms
+const unsigned long INTERVAL_JARAK_MS = 60;   // minimal antar-ukur SRF05
 
 // ---------------------- PARAMETER BYPASS (HARUS DIKALIBRASI!) ----------------------
 // Semua angka di bawah ini ADALAH TEBAKAN AWAL. Ukur di robot Anda.

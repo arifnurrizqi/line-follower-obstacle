@@ -1,21 +1,33 @@
 #include "ultrasonic.h"
 #include "config.h"
 
+namespace {
+unsigned long triggerTerakhir = 0;
+}
+
 void inisialisasiUltrasonik() {
   pinMode(PIN_TRIG, OUTPUT);
   pinMode(PIN_ECHO, INPUT);
   digitalWrite(PIN_TRIG, LOW);
 }
 
+bool siapBacaJarak() {
+  return millis() - triggerTerakhir >= INTERVAL_JARAK_MS;
+}
+
 uint16_t bacaJarakSekali() {
+  const unsigned long jeda = millis() - triggerTerakhir;
+  if (jeda < INTERVAL_JARAK_MS) delay(INTERVAL_JARAK_MS - jeda);
+  triggerTerakhir = millis();
   digitalWrite(PIN_TRIG, LOW);
-  delayMicroseconds(3);
+  delayMicroseconds(2);
   digitalWrite(PIN_TRIG, HIGH);
   delayMicroseconds(10);
   digitalWrite(PIN_TRIG, LOW);
-  unsigned long d = pulseIn(PIN_ECHO, HIGH, ECHO_TIMEOUT_US);
-  if (d == 0) return JARAK_JAUH_CM;
-  return (uint16_t)(d / 58UL);
+  const unsigned long durasiUs = pulseIn(PIN_ECHO, HIGH, ECHO_TIMEOUT_US);
+  if (durasiUs == 0) return JARAK_JAUH_CM;
+  // Jarak (cm) = durasi (us) * 0,0343 / 2, dibulatkan ke bawah.
+  return static_cast<uint16_t>(durasiUs * 343UL / 20000UL);
 }
 
 uint16_t bacaJarakMedian() {

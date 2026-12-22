@@ -3,13 +3,13 @@
   ROBOT LINE FOLLOWER 4WD + OBSTACLE AVOIDANCE (FSM)
   Board  : UNO WiFi R3 (ATmega328P)  -> upload ke ATmega328P
   Driver : L293D Motor Shield (library AFMotor)
-  Sensor : TCRT5000 5 kanal (A0..A4), HC-SR04 + servo SG90 (scan)
+  Sensor : TCRT5000 5 kanal (A0..A4), SRF05 + servo SG90 (scan)
   Kendali: Fuzzy Sugeno orde-0 (BAGIAN INI TIDAK DIUBAH dari versi jalan)
   =====================================================================
 
   ASUMSI PIN (WAJIB DICEK SESUAI KABEL ASLI ROBOT ANDA!)
-   - HC-SR04 TRIG -> A5
-   - HC-SR04 ECHO -> D2
+   - SRF05 TRIG -> A5
+   - SRF05 ECHO -> D2
    - Servo SG90   -> D10 (header SER2 pada motor shield)
   Pin lain yang dipakai shield (jangan dipakai): D3,D4,D5,D6,D7,D8,D11,D12.
   Pin bebas selain itu: D13, D9 (SER1). D0/D1 = serial (jangan dipakai).
@@ -71,7 +71,6 @@ unsigned long stepT = 0;
 bool bypassKiri = true;
 
 uint16_t jarakNow = JARAK_JAUH_CM;
-unsigned long tJarak = 0;
 unsigned long jarakBolehSetelah = 0;
 uint8_t emergCount = 0;
 bool servoDepan = true;
@@ -419,13 +418,12 @@ void pivotArah(bool kiri, float spd) {
 // ============================================================
 
 
-// Non-blocking (kecuali pulseIn maks ~6 ms). Mengembalikan true bila ada data baru.
+// Mengambil sampel saat interval SRF05 terpenuhi. pulseIn dapat menunggu hingga 30 ms.
 bool updateJarak() {
 #if AKTIFKAN_OBSTACLE
   unsigned long now = millis();
   if (now < jarakBolehSetelah) return false;
-  if (now - tJarak < INTERVAL_JARAK_MS) return false;
-  tJarak = now;
+  if (!siapBacaJarak()) return false;
   jarakNow = bacaJarakSekali();
   if (jarakNow <= D_EMERGENCY_CM) {
     if (emergCount < 255) emergCount++;

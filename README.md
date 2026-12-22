@@ -4,20 +4,22 @@ Robot mengikuti garis dengan lima sensor TCRT5000 dan Fuzzy Sugeno orde nol. FSM
 
 ## Konstruksi
 
-Tampak atas robot. Lima sensor garis berjajar di bagian depan, sedangkan HC-SR04 dipasang pada servo untuk memindai halangan.
+Tampak atas robot. Lima sensor garis berjajar di bagian depan, sedangkan SRF05 dipasang pada servo untuk memindai halangan.
 
 ![Konstruksi robot 4WD](img/construction.svg)
 
 ## Wiring
 
-Diagram ini menunjukkan usulan sambungan. Cocokkan kabel fisik dengan [config.h](src/config.h) sebelum mengunggah firmware.
+TRIG SRF05 ke A5 dan ECHO ke D2, sesuai pengujian. Gunakan 5 V dan GND bersama. Untuk mode dua pin, biarkan MODE tidak terhubung. Sambungan servo dan motor pada gambar masih berupa usulan. Cocokkan dengan [config.h](src/config.h).
+
+Firmware memakai pulsa TRIG 10 µs dan timeout ECHO 30 ms. Pengukuran dijeda minimal 60 ms dan jarak diproses dalam cm bulat. Untuk sementara, FSM masih memakai nilai pengganti 400 cm saat tidak ada echo.
 
 ![Diagram wiring robot](img/wiring.svg)
 
 | Komponen | Di program | Di diagram usulan |
 | --- | --- | --- |
 | Sensor garis S1–S5, kiri ke kanan | A0–A4 | A0–A4 |
-| HC-SR04 TRIG / ECHO | A5 / D2 | D2 / A5 |
+| SRF05 TRIG / ECHO | A5 / D2 | A5 / D2 |
 | Sinyal servo SG90 | D10 | D9 |
 | Motor kiri depan / belakang | M1 / M2 | M3 / M4 |
 | Motor kanan depan / belakang | M3 / M4 | M1 / M2 |
@@ -59,7 +61,7 @@ Diagram memperlihatkan jalur bypass dari atas. Setelah melewati halangan, robot 
 | [motor.h](src/motor.h) | Arah, PWM, dan penghentian motor |
 | [line_sensor.h](src/line_sensor.h) | Pembacaan sensor dan error posisi berbobot |
 | [fuzzy_sugeno.h](src/fuzzy_sugeno.h) | Koreksi kemudi |
-| [ultrasonic.h](src/ultrasonic.h) | Pengukuran jarak HC-SR04 |
+| [ultrasonic.h](src/ultrasonic.h) | Pengukuran jarak SRF05 |
 | [obstacle_avoidance.h](src/obstacle_avoidance.h) | FSM, pemindaian, bypass, dan penyelarasan |
 | [telemetry.h](src/telemetry.h) | Log state, jarak, error, dan hasil pengujian |
 
