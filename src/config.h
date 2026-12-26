@@ -41,7 +41,9 @@ const uint8_t BYPASS_SPEED = 120;   // maju saat manuver bypass
 const uint8_t TURN_SPEED = 140;     // pivot 90 derajat
 const uint8_t REALIGN_SPEED = 100;  // pivot pelan saat realign
 
-const unsigned long LOST_LINE_TIMEOUT = 1200;
+const unsigned long LINE_GAP_GRACE_MS = 250; // toleransi putus baca sesaat
+const unsigned long LINE_GAP_CENTER_MS = 450; // maju pelan jika garis terakhir di tengah
+const unsigned long LOST_LINE_TIMEOUT = 1500;
 
 // ---------------------- JARAK / OBSTACLE ----------------------
 const uint16_t D_DECISION_CM = 25;   // mulai konfirmasi avoidance (20-25 cm)
@@ -71,7 +73,7 @@ const unsigned long RESUME_MS = 800;           // rampa kecepatan
 const unsigned long STOP_SETTLE_MS = 400;
 
 // ---------------------- MARKER TUJUAN ----------------------
-const unsigned long MARKER_CONFIRM_MS = 120;   // semua sensor hitam minimal sekian ms
+const unsigned long MARKER_CONFIRM_MS = 250;   // semua sensor hitam minimal sekian ms
 const unsigned long MARKER_ARM_MS = 3000;      // marker diabaikan setelah mulai
 const unsigned long MARKER_REARM_MS = 500;     // setelah bypass selesai
 const unsigned long START_DELAY_MS = 3000;

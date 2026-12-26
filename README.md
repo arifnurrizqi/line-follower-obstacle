@@ -74,3 +74,4 @@ Implementasi modul ada di berkas .cpp pasangannya. Sketch referensi di src/ref d
 - Untuk uji fisik pertama, angkat roda. Garis di tengah harus membuat kedua sisi berputar maju. Jika garis bergeser ke kiri, motor kiri harus melambat relatif terhadap motor kanan. Responsnya terbalik untuk garis di kanan.
 - Pantau error di Serial Monitor pada **9600 baud**. Tanda error negatif berarti garis ada di kiri, sedangkan tanda positif berarti garis ada di kanan.
 - Sebelum uji bypass, tinjau penanganan timeout ultrasonik dan bypass, serta pemantauan jarak sewaktu sensor menghadap samping dan robot menyelaraskan diri.
+- Jika garis hilang sesaat, robot berjalan pelan selama 250 ms dengan koreksi terakhir. Bila garis terakhir terbaca di tengah, robot maju pelan hingga 450 ms sejak garis hilang. Timeout pencarian adalah 2,5 detik. Marker finis perlu lima sensor aktif bersamaan selama 250 ms.

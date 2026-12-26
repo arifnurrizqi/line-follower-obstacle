@@ -59,6 +59,7 @@ float lastError = 0;
 float errorTerakhir = 0;
 unsigned long lostLineStart = 0;
 bool lineLost = false;
+bool pernahBacaGaris = false;
 
 enum BypassStep : uint8_t {
   B_PIVOT_OUT, B_SIDE, B_PIVOT_PAR, B_PASS, B_CLEAR, B_PIVOT_IN
@@ -479,7 +480,17 @@ uint8_t langkahIkutiGaris(float base) {
       lineLost = true;
       lostLineStart = millis();
     }
-    if (millis() - lostLineStart < LOST_LINE_TIMEOUT) {
+    const unsigned long durasiHilang = millis() - lostLineStart;
+    if (pernahBacaGaris && durasiHilang < LINE_GAP_GRACE_MS) {
+      const float koreksi = hitungOutputFuzzySugeno(lastError) * 0.5f;
+      jalankanMotor(SEARCH_SPEED + koreksi, SEARCH_SPEED - koreksi);
+      return 1;
+    }
+    if (pernahBacaGaris && fabs(lastError) <= 0.1f && durasiHilang < LINE_GAP_CENTER_MS) {
+      jalankanMotor(SEARCH_SPEED, SEARCH_SPEED);
+      return 1;
+    }
+    if (durasiHilang < LOST_LINE_TIMEOUT) {
       if (lastError < -0.1) {
         jalankanMotor(-SEARCH_SPEED, SEARCH_SPEED);
       } else if (lastError > 0.1) {
@@ -495,6 +506,7 @@ uint8_t langkahIkutiGaris(float base) {
 
   lineLost = false;
 
+  pernahBacaGaris = true;
   float error = hitungErrorGaris();
   lastError = error;
   errorTerakhir = error;
