@@ -74,4 +74,5 @@ Implementasi modul ada di berkas .cpp pasangannya. Sketch referensi di src/ref d
 - Untuk uji fisik pertama, angkat roda. Garis di tengah harus membuat kedua sisi berputar maju. Jika garis bergeser ke kiri, motor kiri harus melambat relatif terhadap motor kanan. Responsnya terbalik untuk garis di kanan.
 - Pantau error di Serial Monitor pada **9600 baud**. Tanda error negatif berarti garis ada di kiri, sedangkan tanda positif berarti garis ada di kanan.
 - Sebelum uji bypass, tinjau penanganan timeout ultrasonik dan bypass, serta pemantauan jarak sewaktu sensor menghadap samping dan robot menyelaraskan diri.
-- Jika garis hilang sesaat, robot berjalan pelan selama 250 ms dengan koreksi terakhir. Bila garis terakhir terbaca di tengah, robot maju pelan hingga 450 ms sejak garis hilang. Timeout pencarian adalah 2,5 detik. Marker finis perlu lima sensor aktif bersamaan selama 250 ms.
+- Saat garis hilang di belokan, robot memutar ke sisi yang baru terdeteksi. Jika arah belum diketahui, robot maju pelan sebentar lalu mencari ke kiri dan kanan. Sugeno kembali aktif saat garis terdeteksi. Batas pencarian saat ini 1,5 detik.
+- Setelah garis terbaca di tengah, pola S1–S3 atau S3–S5 aktif memicu jeda motor 60 ms. Sugeno mengarahkan roda setelah jeda. Saat start langsung di sudut, Sugeno bekerja sejak awal.

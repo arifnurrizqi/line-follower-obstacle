@@ -60,6 +60,12 @@ float errorTerakhir = 0;
 unsigned long lostLineStart = 0;
 bool lineLost = false;
 bool pernahBacaGaris = false;
+bool jedaSudut = false;
+bool sudutSiap = false;
+unsigned long waktuSudut = 0;
+unsigned long waktuGarisTengah = 0;
+int8_t arahGarisTerakhir = 0; // -1 kiri, +1 kanan
+unsigned long waktuArahGaris = 0;
 
 enum BypassStep : uint8_t {
   B_PIVOT_OUT, B_SIDE, B_PIVOT_PAR, B_PASS, B_CLEAR, B_PIVOT_IN
@@ -370,6 +376,7 @@ void pantauObstacle(bool jarakBaru) {
 }
 
 void cekMarker() {
+  if (jedaSudut) { blackStart = 0; return; }
   if (millis() < tArmMarker) { blackStart = 0; return; }
   if (totalAktif == 5) {
     if (blackStart == 0) blackStart = millis();
@@ -475,6 +482,40 @@ void lakukanScan() {
 // ============================================================
 // Return: 0 = ok, 1 = garis hilang (sedang mencari), 2 = timeout garis hilang
 uint8_t langkahIkutiGaris(float base) {
+  const unsigned long sekarang = millis();
+  if (jedaSudut) {
+    if (sekarang - waktuSudut < CORNER_PAUSE_MS) {
+      berhenti();
+      return 1;
+    }
+    jedaSudut = false;
+  }
+
+  const bool garisDiTengah = sensorValue[2] && !sensorValue[0] && !sensorValue[4] &&
+                            sensorValue[1] == sensorValue[3];
+  if (garisDiTengah) {
+    sudutSiap = true;
+    waktuGarisTengah = sekarang;
+  }
+
+  if (sudutSiap && sekarang - waktuGarisTengah <= CORNER_APPROACH_MS &&
+      totalAktif == 3 && sensorValue[2]) {
+    const bool sudutKiri = sensorValue[0] && sensorValue[1];
+    const bool sudutKanan = sensorValue[3] && sensorValue[4];
+    if (sudutKiri || sudutKanan) {
+      sudutSiap = false;
+      jedaSudut = true;
+      waktuSudut = sekarang;
+      lastError = hitungErrorGaris();
+      errorTerakhir = lastError;
+      arahGarisTerakhir = sudutKiri ? -1 : 1;
+      waktuArahGaris = sekarang;
+      berhenti();
+      Serial.println(sudutKiri ? F("[EVT] JEDA SUDUT KIRI") : F("[EVT] JEDA SUDUT KANAN"));
+      return 1;
+    }
+  }
+
   if (totalAktif == 0) {
     if (!lineLost) {
       lineLost = true;
@@ -491,12 +532,14 @@ uint8_t langkahIkutiGaris(float base) {
       return 1;
     }
     if (durasiHilang < LOST_LINE_TIMEOUT) {
-      if (lastError < -0.1) {
-        jalankanMotor(-SEARCH_SPEED, SEARCH_SPEED);
-      } else if (lastError > 0.1) {
-        jalankanMotor(SEARCH_SPEED, -SEARCH_SPEED);
-      } else {
+      if (!pernahBacaGaris) {
         berhenti();
+      } else if (arahGarisTerakhir != 0 &&
+                 lostLineStart - waktuArahGaris <= LINE_TURN_HINT_MS) {
+        pivotArah(arahGarisTerakhir < 0, SEARCH_SPEED);
+      } else {
+        // Jika arah belum diketahui, sapu kiri sebentar lalu ke kanan.
+        pivotArah(durasiHilang < LINE_GAP_CENTER_MS + LINE_SWEEP_FIRST_MS, SEARCH_SPEED);
       }
       return 1;
     }
@@ -509,6 +552,10 @@ uint8_t langkahIkutiGaris(float base) {
   pernahBacaGaris = true;
   float error = hitungErrorGaris();
   lastError = error;
+  if (fabs(error) > 0.1f) {
+    arahGarisTerakhir = error < 0 ? -1 : 1;
+    waktuArahGaris = millis();
+  }
   errorTerakhir = error;
 
   float output = hitungOutputFuzzySugeno(error);
@@ -522,6 +569,10 @@ uint8_t langkahIkutiGaris(float base) {
 //                    TRANSISI STATE DAN FAULT
 // ============================================================
 void masukState(State s) {
+  if (s != ST_FOLLOW && s != ST_CONFIRM && s != ST_RESUME) {
+    jedaSudut = false;
+    sudutSiap = false;
+  }
   state = s;
   stateT = millis();
   tSeen = 0;

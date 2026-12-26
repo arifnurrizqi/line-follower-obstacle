@@ -43,7 +43,11 @@ const uint8_t REALIGN_SPEED = 100;  // pivot pelan saat realign
 
 const unsigned long LINE_GAP_GRACE_MS = 250; // toleransi putus baca sesaat
 const unsigned long LINE_GAP_CENTER_MS = 450; // maju pelan jika garis terakhir di tengah
+const unsigned long LINE_TURN_HINT_MS = 400; // umur maksimum petunjuk sisi
+const unsigned long LINE_SWEEP_FIRST_MS = 350; // pivot kiri pertama tanpa petunjuk
 const unsigned long LOST_LINE_TIMEOUT = 1500;
+const unsigned long CORNER_PAUSE_MS = 60; // jeda motor saat mendeteksi sudut siku
+const unsigned long CORNER_APPROACH_MS = 500; // pola terpusat harus baru terlihat
 
 // ---------------------- JARAK / OBSTACLE ----------------------
 const uint16_t D_DECISION_CM = 25;   // mulai konfirmasi avoidance (20-25 cm)
