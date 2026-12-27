@@ -3,9 +3,30 @@
 #include <Arduino.h>
 
 // ---------------------- SAKLAR KOMPILASI ----------------------
+#ifndef MODE_TES
 #define MODE_TES 0          // 0=normal, 1=tes jarak, 2=tes servo, 3=tes belok
+#endif
 #ifndef AKTIFKAN_OBSTACLE
 #define AKTIFKAN_OBSTACLE 1
+#endif
+
+#ifndef CORNER_STOP_TEST
+#define CORNER_STOP_TEST 0
+#endif
+
+#ifndef CORNER_APPROACH_SLOW
+#define CORNER_APPROACH_SLOW 0
+#endif
+
+#if CORNER_APPROACH_SLOW
+const unsigned long CORNER_TEST_PAIR_MS = 25;
+const unsigned long CORNER_TEST_SLOW_HOLD_MS = 120;
+#if CORNER_STOP_TEST
+const float CORNER_TEST_PWM_SCALE = 0.75f;
+#else
+const float CORNER_TEST_PWM_SCALE = 0.90f;
+#endif
+const float CORNER_EDGE_ERROR = 1.5f;
 #endif
 
 // ---------------------- KONFIGURASI MOTOR ----------------------
@@ -34,12 +55,13 @@ const uint8_t SERVO_KANAN = 10;   // arah sensor menghadap KANAN robot
 const unsigned long SERVO_SETTLE_MS = 400;
 
 // ---------------------- KECEPATAN ----------------------
-const uint8_t BASE_SPEED = 150;
+const uint8_t BASE_SPEED = 160;
 const uint8_t SEARCH_SPEED = 100;
+const uint8_t CORNER_EDGE_PIVOT_PWM = 120;
 const uint8_t CONFIRM_SPEED = 120;  // kecepatan saat konfirmasi obstacle
 const uint8_t BYPASS_SPEED = 120;   // maju saat manuver bypass
 const uint8_t TURN_SPEED = 140;     // pivot 90 derajat
-const uint8_t REALIGN_SPEED = 100;  // pivot pelan saat realign
+const uint8_t REALIGN_SPEED = TURN_SPEED; // sama dengan PWM pivot bypass yang dikalibrasi
 
 const unsigned long LINE_GAP_GRACE_MS = 250; // toleransi putus baca sesaat
 const unsigned long LINE_GAP_CENTER_MS = 450; // maju pelan jika garis terakhir di tengah
@@ -60,10 +82,10 @@ const unsigned long INTERVAL_JARAK_MS = 60;   // minimal antar-ukur SRF05
 
 // ---------------------- PARAMETER BYPASS (HARUS DIKALIBRASI!) ----------------------
 // Semua angka di bawah ini ADALAH TEBAKAN AWAL. Ukur di robot Anda.
-const unsigned long TURN_90_MS = 450;       // lama pivot 90 derajat pada TURN_SPEED
-const unsigned long SIDE_MS = 800;          // maju menyamping untuk menjauhi obstacle
-const unsigned long PASS_MAX_MS = 4000;     // batas maju sejajar obstacle
-const unsigned long CLEAR_MS = 500;         // maju tambahan agar bodi belakang lolos
+const unsigned long TURN_90_MS = 1200;       // lama pivot 90 derajat pada TURN_SPEED
+const unsigned long SIDE_MS = 1200;          // maju menyamping untuk menjauhi obstacle
+const unsigned long PASS_MAX_MS = 6000;     // batas maju sejajar obstacle
+const unsigned long CLEAR_MS = 800;        // maju tambahan agar bodi belakang lolos
 const unsigned long STEP_PAUSE_MS = 100;    // jeda berhenti antar-langkah manuver
 const uint16_t PASS_NEAR_CM = 40;           // obstacle dianggap "terlihat" di samping
 const uint16_t PASS_FAR_CM = 50;            // obstacle dianggap "terlewati"

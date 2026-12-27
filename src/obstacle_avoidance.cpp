@@ -68,7 +68,7 @@ int8_t arahGarisTerakhir = 0; // -1 kiri, +1 kanan
 unsigned long waktuArahGaris = 0;
 
 enum BypassStep : uint8_t {
-  B_PIVOT_OUT, B_SIDE, B_PIVOT_PAR, B_PASS, B_CLEAR, B_PIVOT_IN
+  B_PIVOT_OUT, B_SIDE, B_CHECK_PAR, B_PIVOT_PAR, B_PASS, B_CLEAR, B_CHECK_RETURN, B_PIVOT_IN
 };
 
 State state = ST_START;
@@ -106,7 +106,7 @@ void pivotArah(bool kiri, float spd);
 bool updateJarak();
 void servoKe(uint8_t sudut);
 void lakukanScan();
-uint8_t langkahIkutiGaris(float base);
+uint8_t langkahIkutiGaris(float base, float skalaMotor = 1.0f);
 #if MODE_TES != 0
 void jalankanTes();
 #endif
@@ -139,13 +139,72 @@ void inisialisasiRobotInternal() {
 // ============================================================
 //                          LOOP
 // ============================================================
+void logSensorRealign(const __FlashStringHelper* label) {
+  Serial.print(label);
+  Serial.print(F(" S1-S5="));
+  for (uint8_t i = 0; i < 5; i++) Serial.print(sensorValue[i]);
+  Serial.println();
+}
+
 void jalankanRobotInternal() {
 #if MODE_TES != 0
   jalankanTes();
   return;
 #endif
 
+#if CORNER_STOP_TEST
+  static bool stopSudutTerkunci = false;
+  if (stopSudutTerkunci) return;
+#endif
+
+#if CORNER_APPROACH_SLOW
+  static int8_t pasanganTerakhir = 0;
+  static unsigned long waktuPasangan = 0;
+  static bool perlambatanAktif = false;
+  static unsigned long waktuPelanTerakhir = 0;
+#endif
+
   bacaSensor();
+#if CORNER_APPROACH_SLOW
+  const unsigned long sekarang = millis();
+  if (perlambatanAktif && sekarang - waktuPelanTerakhir >= CORNER_TEST_SLOW_HOLD_MS) {
+    perlambatanAktif = false;
+  }
+#endif
+
+#if CORNER_STOP_TEST
+  if (state == ST_FOLLOW && totalAktif == 3 && sensorValue[2]) {
+    const bool kiri = sensorValue[0] && sensorValue[1];
+    const bool kanan = sensorValue[3] && sensorValue[4];
+    if (kiri || kanan) {
+      berhenti();
+      stopSudutTerkunci = true;
+      Serial.println(kiri ? F("[TES] STOP SUDUT KIRI S1-S5=11100")
+                          : F("[TES] STOP SUDUT KANAN S1-S5=00111"));
+      Serial.println(perlambatanAktif ? F("[TES] PERLAMBATAN=YA")
+                                    : F("[TES] PERLAMBATAN=TIDAK"));
+      return;
+    }
+  }
+
+#endif
+
+#if CORNER_APPROACH_SLOW
+  int8_t pasangan = 0;
+  if (state == ST_FOLLOW && totalAktif == 2 && sensorValue[2]) {
+    if (sensorValue[1]) pasangan = -1;
+    else if (sensorValue[3]) pasangan = 1;
+  }
+  if (pasangan != pasanganTerakhir) {
+    pasanganTerakhir = pasangan;
+    waktuPasangan = sekarang;
+  }
+  if (pasangan != 0 && sekarang - waktuPasangan >= CORNER_TEST_PAIR_MS) {
+    perlambatanAktif = true;
+    waktuPelanTerakhir = sekarang;
+  }
+#endif
+
   bool jarakBaru = updateJarak();
 
   switch (state) {
@@ -161,7 +220,12 @@ void jalankanRobotInternal() {
 
     // ---------------------------------------------------------
     case ST_FOLLOW: {
+#if CORNER_APPROACH_SLOW
+      const float skala = (perlambatanAktif || jedaSudut) ? CORNER_TEST_PWM_SCALE : 1.0f;
+      uint8_t r = langkahIkutiGaris(BASE_SPEED, skala);
+#else
       uint8_t r = langkahIkutiGaris(BASE_SPEED);
+#endif
       if (r == 2) { fault(F("GARIS HILANG")); break; }
       cekMarker();
       if (state != ST_FOLLOW) break;
@@ -248,8 +312,24 @@ void jalankanRobotInternal() {
 
         case B_SIDE:
           jalankanMotor(BYPASS_SPEED, BYPASS_SPEED);
-          if (t >= SIDE_MS) nextStep(B_PIVOT_PAR);
+          if (t >= SIDE_MS) nextStep(B_CHECK_PAR);
           break;
+
+        case B_CHECK_PAR:
+        case B_CHECK_RETURN: {
+          // nextStep sudah menghentikan motor. Tunggu sensor menghadap sisi dalam.
+          if (t < SERVO_SETTLE_MS) break;
+          const bool cekKembali = bypassStep == B_CHECK_RETURN;
+          const uint16_t jarak = bacaJarakMedian();
+          Serial.print(cekKembali ? F("[CEK] arah kembali cm=") : F("[CEK] arah sejajar cm="));
+          Serial.println(jarak);
+          if (jarak < MIN_CLEAR_CM) {
+            fault(cekKembali ? F("ARAH KEMBALI TERHALANG") : F("ARAH SEJAJAR TERHALANG"));
+          } else {
+            nextStep(cekKembali ? B_PIVOT_IN : B_PIVOT_PAR);
+          }
+          break;
+        }
 
         case B_PIVOT_PAR:
           pivotArah(!bypassKiri, TURN_SPEED);
@@ -264,20 +344,21 @@ void jalankanRobotInternal() {
               passFarCnt = 0;
             } else if (passSeen && jarakNow >= PASS_FAR_CM) {
               passFarCnt++;
+            } else {
+              passFarCnt = 0;
             }
           }
           if (passSeen && passFarCnt >= PASS_FAR_N) {
             nextStep(B_CLEAR);
           } else if (t >= PASS_MAX_MS) {
             statistik.cntPassTimeout++;   // obstacle tidak pernah "terlihat" / tidak lewat
-            Serial.println(F("[EVT] PASS timeout (dianggap lewat)"));
-            nextStep(B_CLEAR);
+            fault(F("PASS TIMEOUT"));
           }
           break;
 
         case B_CLEAR:
           jalankanMotor(BYPASS_SPEED, BYPASS_SPEED);
-          if (t >= CLEAR_MS) nextStep(B_PIVOT_IN);
+          if (t >= CLEAR_MS) nextStep(B_CHECK_RETURN);
           break;
 
         case B_PIVOT_IN:
@@ -302,6 +383,7 @@ void jalankanRobotInternal() {
           berhenti();
           delay(STEP_PAUSE_MS);
           masukState(ST_REALIGN);
+          logSensorRealign(bypassKiri ? F("[REALIGN] pivot kiri") : F("[REALIGN] pivot kanan"));
         }
       } else {
         tSeen = 0;
@@ -313,9 +395,9 @@ void jalankanRobotInternal() {
 
     // ---------------------------------------------------------
     case ST_REALIGN: {
-      pivotArah(bypassKiri, REALIGN_SPEED);   // putar kembali ke arah rute
-      bool ok = sensorValue[2] && !sensorValue[0] && !sensorValue[4];
-      if (ok) {
+      const bool garisTengah = sensorValue[2] && !sensorValue[0] && !sensorValue[4];
+      if (garisTengah) {
+        berhenti(); // jangan melewati garis sambil menunggu konfirmasi
         if (tSeen == 0) tSeen = millis();
         if (millis() - tSeen >= REALIGN_STABLE_MS) {
           berhenti();
@@ -326,8 +408,14 @@ void jalankanRobotInternal() {
         }
       } else {
         tSeen = 0;
+        if (millis() - stateT < REALIGN_MAX_MS) {
+          pivotArah(bypassKiri, REALIGN_SPEED);
+        }
       }
-      if (millis() - stateT >= REALIGN_MAX_MS) fault(F("REALIGN TIMEOUT"));
+      if (millis() - stateT >= REALIGN_MAX_MS) {
+        fault(F("REALIGN TIMEOUT"));
+        logSensorRealign(F("[REALIGN] posisi akhir"));
+      }
       break;
     }
 
@@ -400,8 +488,9 @@ void nextStep(BypassStep s) {
   bypassStep = s;
   stepT = millis();
   switch (s) {
-    case B_PIVOT_PAR:
-      // sensor diarahkan ke sisi obstacle untuk mendeteksi "terlewati"
+    case B_CHECK_PAR:
+    case B_CHECK_RETURN:
+      // Arah ini akan menjadi arah maju setelah pivot berikutnya.
       servoKe(bypassKiri ? SERVO_KANAN : SERVO_KIRI);
       break;
     case B_PASS:
@@ -481,7 +570,7 @@ void lakukanScan() {
 //                 FOLLOW LINE (LOGIKA LAMA, DIBUNGKUS)
 // ============================================================
 // Return: 0 = ok, 1 = garis hilang (sedang mencari), 2 = timeout garis hilang
-uint8_t langkahIkutiGaris(float base) {
+uint8_t langkahIkutiGaris(float base, float skalaMotor) {
   const unsigned long sekarang = millis();
   if (jedaSudut) {
     if (sekarang - waktuSudut < CORNER_PAUSE_MS) {
@@ -517,12 +606,19 @@ uint8_t langkahIkutiGaris(float base) {
   }
 
   if (totalAktif == 0) {
-    if (!lineLost) {
+    const bool baruHilang = !lineLost;
+    if (baruHilang) {
       lineLost = true;
       lostLineStart = millis();
     }
     const unsigned long durasiHilang = millis() - lostLineStart;
-    if (pernahBacaGaris && durasiHilang < LINE_GAP_GRACE_MS) {
+#if CORNER_APPROACH_SLOW && !CORNER_STOP_TEST
+    // Error ±1,5 atau lebih berarti garis terakhir berada di tepi sensor.
+    const bool langsungPivotTepi = fabs(lastError) >= CORNER_EDGE_ERROR;
+#else
+    const bool langsungPivotTepi = false;
+#endif
+    if (pernahBacaGaris && !langsungPivotTepi && durasiHilang < LINE_GAP_GRACE_MS) {
       const float koreksi = hitungOutputFuzzySugeno(lastError) * 0.5f;
       jalankanMotor(SEARCH_SPEED + koreksi, SEARCH_SPEED - koreksi);
       return 1;
@@ -536,7 +632,11 @@ uint8_t langkahIkutiGaris(float base) {
         berhenti();
       } else if (arahGarisTerakhir != 0 &&
                  lostLineStart - waktuArahGaris <= LINE_TURN_HINT_MS) {
-        pivotArah(arahGarisTerakhir < 0, SEARCH_SPEED);
+        pivotArah(arahGarisTerakhir < 0, langsungPivotTepi ? CORNER_EDGE_PIVOT_PWM : SEARCH_SPEED);
+        if (langsungPivotTepi && baruHilang) {
+          Serial.println(arahGarisTerakhir < 0 ? F("[EVT] PIVOT TEPI KIRI")
+                                               : F("[EVT] PIVOT TEPI KANAN"));
+        }
       } else {
         // Jika arah belum diketahui, sapu kiri sebentar lalu ke kanan.
         pivotArah(durasiHilang < LINE_GAP_CENTER_MS + LINE_SWEEP_FIRST_MS, SEARCH_SPEED);
@@ -558,10 +658,17 @@ uint8_t langkahIkutiGaris(float base) {
   }
   errorTerakhir = error;
 
+#if CORNER_APPROACH_SLOW && !CORNER_STOP_TEST
+  if (fabs(error) >= CORNER_EDGE_ERROR) {
+    pivotArah(error < 0, CORNER_EDGE_PIVOT_PWM);
+    return 0;
+  }
+#endif
+
   float output = hitungOutputFuzzySugeno(error);
   float kiriSpeed = base + output;
   float kananSpeed = base - output;
-  jalankanMotor(kiriSpeed, kananSpeed);
+  jalankanMotor(kiriSpeed * skalaMotor, kananSpeed * skalaMotor);
   return 0;
 }
 
